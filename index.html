@@ -1,16 +1,21 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>My CRM</title>
+  <title>CRM App</title>
 </head>
 <body>
 
-<h2>Add Client</h2>
+<h2>My CRM</h2>
 
+<!-- SEARCH -->
+<input id="search" placeholder="Search name or phone" onkeyup="filterClients()">
+<br><br>
+
+<!-- INPUTS -->
 <input id="name" placeholder="Name"><br><br>
 <input id="phone" placeholder="Phone"><br><br>
 <input id="budget" placeholder="Budget"><br><br>
-<input id="type" placeholder="Type"><br><br>
+<input id="type" placeholder="Type (Plot/House)"><br><br>
 <input id="size" placeholder="Size"><br><br>
 <input id="remarks" placeholder="Remarks"><br><br>
 
@@ -22,8 +27,16 @@
 <script type="module">
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { 
+  getFirestore, 
+  collection, 
+  addDoc, 
+  getDocs,
+  deleteDoc,
+  doc
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
+// 🔥 YOUR FIREBASE CONFIG
 const firebaseConfig = {
   apiKey: "AIzaSyDGDqE8Gzms6ffsI064C2H5EJBOlKrch-k",
   authDomain: "property-crm-7277.firebaseapp.com",
@@ -36,7 +49,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// ➕ Add client
+let allClients = [];
+
+// ➕ ADD CLIENT
 window.addClient = async function() {
   await addDoc(collection(db, "clients"), {
     name: document.getElementById("name").value,
@@ -44,34 +59,50 @@ window.addClient = async function() {
     budget: document.getElementById("budget").value,
     type: document.getElementById("type").value,
     size: document.getElementById("size").value,
-    remarks: document.getElementById("remarks").value
+    remarks: document.getElementById("remarks").value,
+    status: "New"
   });
 
   alert("Client Saved!");
   loadClients();
 };
 
-// 📄 Load clients
+// 📥 LOAD CLIENTS
 async function loadClients() {
-  const querySnapshot = await getDocs(collection(db, "clients"));
+  const snapshot = await getDocs(collection(db, "clients"));
+
+  allClients = [];
+
+  snapshot.forEach(docSnap => {
+    allClients.push({ id: docSnap.id, ...docSnap.data() });
+  });
+
+  renderClients(allClients);
+}
+
+// 🖥️ RENDER CLIENTS
+function renderClients(list) {
   let html = "";
 
-  querySnapshot.forEach(doc => {
-    const c = doc.data();
-
+  list.forEach(c => {
     html += `
-      <li style="margin-bottom:15px;">
+      <li style="margin-bottom:15px;padding:10px;border:1px solid #ccc;">
         <b>${c.name}</b><br>
         📱 ${c.phone}<br>
         💰 ${c.budget}<br>
         🏠 ${c.type} | 📏 ${c.size}<br>
+        🏷 ${c.status}<br>
         📝 ${c.remarks}<br><br>
 
         <a href="tel:${c.phone}">
-          <button style="background:green;color:white;">
-            📞 Call
-          </button>
+          <button>📞 Call</button>
         </a>
+
+        <a href="https://wa.me/91${c.phone}" target="_blank">
+          <button>💬 WhatsApp</button>
+        </a>
+
+        <button onclick="deleteClient('${c.id}')">🗑 Delete</button>
       </li>
     `;
   });
@@ -79,6 +110,25 @@ async function loadClients() {
   document.getElementById("list").innerHTML = html;
 }
 
+// 🔍 SEARCH
+window.filterClients = function() {
+  const val = document.getElementById("search").value.toLowerCase();
+
+  const filtered = allClients.filter(c =>
+    c.name.toLowerCase().includes(val) ||
+    c.phone.includes(val)
+  );
+
+  renderClients(filtered);
+};
+
+// 🗑 DELETE
+window.deleteClient = async function(id) {
+  await deleteDoc(doc(db, "clients", id));
+  loadClients();
+};
+
+// INIT
 loadClients();
 
 </script>
